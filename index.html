@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Biometric Fingerprint System</title>
+    <title>Biometric Face & Fingerprint System</title>
     <style>
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -11,7 +11,7 @@
             color: #f8fafc;
             text-align: center;
             margin: 0;
-            padding: 20px;
+            padding: 15px;
         }
         .container {
             max-width: 450px;
@@ -21,66 +21,80 @@
             border-radius: 16px;
             box-shadow: 0 10px 25px rgba(0,0,0,0.5);
         }
+        .step-box {
+            background: #0f172a;
+            padding: 15px;
+            border-radius: 12px;
+            margin: 15px 0;
+            border: 1px solid #334155;
+        }
         input[type="text"], input[type="email"] {
             width: 90%;
             padding: 12px;
-            margin: 8px 0;
+            margin: 6px 0;
             border-radius: 8px;
             border: 1px solid #334155;
-            background: #0f172a;
+            background: #1e293b;
             color: white;
             font-size: 16px;
         }
         .camera-box {
             position: relative;
-            width: 260px;
-            height: 320px;
-            margin: 15px auto;
+            width: 240px;
+            height: 290px;
+            margin: 12px auto;
             border-radius: 15px;
             overflow: hidden;
             border: 2px solid #38bdf8;
-            background: #090d16;
+            background: #020617;
+            display: none;
         }
         video {
             width: 100%;
             height: 100%;
             object-fit: cover;
         }
-        .guide {
+        /* মুখের গাইড ফ্রেম */
+        .face-guide {
             position: absolute;
             top: 50%;
             left: 50%;
             transform: translate(-50%, -50%);
-            width: 110px;
-            height: 160px;
+            width: 160px;
+            height: 210px;
+            border: 3px dashed #38bdf8;
+            border-radius: 50%;
+            box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5);
+        }
+        /* আঙুলের গাইড ফ্রেম */
+        .finger-guide {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 105px;
+            height: 155px;
             border: 3px dashed #10b981;
             border-radius: 55px;
             box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
         }
-        .zoom-control {
-            margin: 10px auto;
-            width: 85%;
-            display: none;
-        }
-        input[type="range"] {
-            width: 100%;
-        }
         button {
-            padding: 12px 18px;
-            margin: 6px;
+            padding: 11px 16px;
+            margin: 5px;
             border: none;
             border-radius: 8px;
-            font-size: 15px;
+            font-size: 14px;
             font-weight: bold;
             cursor: pointer;
             transition: 0.2s;
         }
-        .btn-start { background: #a855f7; color: #fff; width: 90%; }
+        .btn-face { background: #38bdf8; color: #000; }
+        .btn-finger { background: #a855f7; color: #fff; }
         .btn-torch { background: #f59e0b; color: #000; }
         .btn-capture { background: #10b981; color: #000; }
-        .btn-submit { background: #38bdf8; color: #000; width: 95%; margin-top: 15px; font-size: 17px; }
+        .btn-submit { background: #22c55e; color: #000; width: 95%; margin-top: 15px; font-size: 17px; padding: 14px; }
         canvas {
-            margin-top: 15px;
+            margin-top: 10px;
             border: 2px solid #10b981;
             border-radius: 10px;
             background: white;
@@ -96,55 +110,133 @@
 
 <div class="container">
     <h2>বায়োমেট্রিক নিবন্ধন</h2>
-    <p style="font-size: 13px; color: #94a3b8;">ক্যামেরা থেকে আঙুল ৫ ইঞ্চি দূরে রেখে জুম ব্যবহার করুন</p>
+    <p style="font-size: 13px; color: #94a3b8;">তথ্য, মুখের ছবি এবং আঙুলের ছাপ দিয়ে নিবন্ধন করুন</p>
 
     <input type="text" id="userName" placeholder="আপনার পূর্ণ নাম" required>
     <input type="email" id="userEmail" placeholder="আপনার ইমেইল" required>
 
-    <button type="button" class="btn-start" id="startCamBtn">📷 ক্যামেরা চালু করুন</button>
-
-    <div class="camera-box" id="cameraBox">
-        <video id="video" autoplay playsinline></video>
-        <div class="guide"></div>
+    <!-- ধাপ ১: মুখের ছবি -->
+    <div class="step-box">
+        <h3 style="margin-top:0; color:#38bdf8;">১. মুখের ছবি (Face Capture)</h3>
+        <button type="button" class="btn-face" id="startFaceCamBtn">🤳 ফ্রন্ট ক্যামেরা চালু করুন</button>
+        
+        <div class="camera-box" id="faceCamBox">
+            <video id="faceVideo" autoplay playsinline style="transform: scaleX(-1);"></video>
+            <div class="face-guide"></div>
+        </div>
+        
+        <div id="faceControls" style="display:none;">
+            <button type="button" class="btn-capture" id="captureFaceBtn">📸 মুখের ছবি তুলুন</button>
+        </div>
+        <div><canvas id="faceCanvas" style="display:none;"></canvas></div>
     </div>
 
-    <div class="zoom-control" id="zoomBox">
-        <label style="font-size: 13px; color: #cbd5e1;">🔍 জুম অ্যাডজাস্ট করুন (স্পষ্ট ফোকাসের জন্য):</label>
-        <input type="range" id="zoomSlider" min="1" max="4" step="0.1" value="1">
+    <!-- ধাপ ২: আঙুলের ছাপ -->
+    <div class="step-box">
+        <h3 style="margin-top:0; color:#10b981;">২. আঙুলের ছাপ (Fingerprint)</h3>
+        <button type="button" class="btn-finger" id="startFingerCamBtn">📷 ব্যাক ক্যামেরা চালু করুন</button>
+        
+        <div class="camera-box" id="fingerCamBox">
+            <video id="fingerVideo" autoplay playsinline></video>
+            <div class="finger-guide"></div>
+        </div>
+
+        <div id="fingerControls" style="display:none;">
+            <div style="margin: 8px auto; width: 85%;" id="zoomBox">
+                <label style="font-size: 12px; color: #cbd5e1;">🔍 জুম অ্যাডজাস্ট করুন:</label>
+                <input type="range" id="zoomSlider" min="1" max="4" step="0.1" value="1" style="width:100%;">
+            </div>
+            <button type="button" class="btn-torch" id="torchBtn">💡 ফ্ল্যাশ</button>
+            <button type="button" class="btn-capture" id="captureFingerBtn">📸 আঙুলের ছাপ নিন</button>
+        </div>
+        <div><canvas id="fingerCanvas" style="display:none;"></canvas></div>
     </div>
 
-    <button type="button" class="btn-torch" id="torchBtn">💡 ফ্ল্যাশ অন/অফ</button>
-    <button type="button" class="btn-capture" id="captureBtn">📸 আঙুলের ছাপ নিন</button>
-
-    <div>
-        <canvas id="canvas" style="display:none;"></canvas>
-    </div>
-
-    <button type="button" class="btn-submit" id="submitBtn">ডেটাবেসে সেভ করুন</button>
+    <button type="button" class="btn-submit" id="submitBtn">সব তথ্য ডেটাবেসে সেভ করুন</button>
     <p id="status"></p>
 </div>
 
 <script>
-    const video = document.getElementById('video');
-    const canvas = document.getElementById('canvas');
-    const startCamBtn = document.getElementById('startCamBtn');
-    const torchBtn = document.getElementById('torchBtn');
-    const captureBtn = document.getElementById('captureBtn');
-    const submitBtn = document.getElementById('submitBtn');
     const statusText = document.getElementById('status');
-    const zoomBox = document.getElementById('zoomBox');
-    const zoomSlider = document.getElementById('zoomSlider');
-    const cameraBox = document.getElementById('cameraBox');
-
-    let track = null;
+    let currentStream = null;
+    let currentTrack = null;
     let torchOn = false;
-    let capturedBase64 = "";
 
-    // ১. ব্যাক ক্যামেরা চালু করা
-    async function startCamera() {
-        statusText.innerText = "⏳ ক্যামেরা চালু হচ্ছে...";
+    let faceBase64 = "";
+    let fingerBase64 = "";
+
+    // আগের কোনো ক্যামেরা চালু থাকলে সেটি বন্ধ করার ফাংশন
+    function stopCurrentCamera() {
+        if (currentStream) {
+            currentStream.getTracks().forEach(t => t.stop());
+            currentStream = null;
+            currentTrack = null;
+            torchOn = false;
+        }
+    }
+
+    // ==================== ১. ফেস ক্যামেরা লজিক ====================
+    const faceVideo = document.getElementById('faceVideo');
+    const faceCanvas = document.getElementById('faceCanvas');
+    const faceCamBox = document.getElementById('faceCamBox');
+    const faceControls = document.getElementById('faceControls');
+
+    document.getElementById('startFaceCamBtn').addEventListener('click', async () => {
+        stopCurrentCamera();
+        document.getElementById('fingerCamBox').style.display = 'none';
+        document.getElementById('fingerControls').style.display = 'none';
+
+        statusText.innerText = "⏳ ফ্রন্ট ক্যামেরা চালু হচ্ছে...";
         try {
-            const stream = await navigator.mediaDevices.getUserMedia({
+            currentStream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: "user" },
+                audio: false
+            });
+            faceVideo.srcObject = currentStream;
+            currentTrack = currentStream.getVideoTracks()[0];
+            faceCamBox.style.display = 'block';
+            faceControls.style.display = 'block';
+            statusText.innerText = "✅ বৃত্তের ভেতরে মুখ রেখে ছবি তুলুন।";
+        } catch (err) {
+            statusText.innerText = "❌ ফ্রন্ট ক্যামেরা চালু করা যাচ্ছে না: " + err.message;
+        }
+    });
+
+    document.getElementById('captureFaceBtn').addEventListener('click', () => {
+        const ctx = faceCanvas.getContext('2d');
+        faceCanvas.width = 200;
+        faceCanvas.height = 240;
+        faceCanvas.style.display = 'inline-block';
+
+        // সেলফি ক্যামেরা মিরর ঠিক করে ছবি আঁকা
+        ctx.save();
+        ctx.scale(-1, 1);
+        ctx.drawImage(faceVideo, -faceCanvas.width, 0, faceCanvas.width, faceCanvas.height);
+        ctx.restore();
+
+        faceBase64 = faceCanvas.toDataURL('image/jpeg', 0.85);
+        stopCurrentCamera();
+        faceCamBox.style.display = 'none';
+        faceControls.style.display = 'none';
+        statusText.innerText = "✅ মুখের ছবি তোলা সম্পন্ন! এবার আঙুলের ছাপ নিন।";
+    });
+
+    // ==================== ২. ফিঙ্গারপ্রিন্ট ক্যামেরা লজিক ====================
+    const fingerVideo = document.getElementById('fingerVideo');
+    const fingerCanvas = document.getElementById('fingerCanvas');
+    const fingerCamBox = document.getElementById('fingerCamBox');
+    const fingerControls = document.getElementById('fingerControls');
+    const zoomSlider = document.getElementById('zoomSlider');
+    const zoomBox = document.getElementById('zoomBox');
+
+    document.getElementById('startFingerCamBtn').addEventListener('click', async () => {
+        stopCurrentCamera();
+        faceCamBox.style.display = 'none';
+        faceControls.style.display = 'none';
+
+        statusText.innerText = "⏳ ব্যাক ক্যামেরা চালু হচ্ছে...";
+        try {
+            currentStream = await navigator.mediaDevices.getUserMedia({
                 video: { 
                     facingMode: "environment",
                     width: { ideal: 1920 },
@@ -152,81 +244,65 @@
                 },
                 audio: false
             });
-            video.srcObject = stream;
-            track = stream.getVideoTracks()[0];
-            
-            // হার্ডওয়্যার জুম চেক করা
-            const capabilities = track.getCapabilities ? track.getCapabilities() : {};
+            fingerVideo.srcObject = currentStream;
+            currentTrack = currentStream.getVideoTracks()[0];
+
+            const capabilities = currentTrack.getCapabilities ? currentTrack.getCapabilities() : {};
             if (capabilities.zoom) {
                 zoomSlider.min = capabilities.zoom.min;
                 zoomSlider.max = Math.min(capabilities.zoom.max, 5);
                 zoomSlider.step = capabilities.zoom.step || 0.1;
                 zoomSlider.value = Math.min(2, capabilities.zoom.max);
-                await track.applyConstraints({ advanced: [{ zoom: parseFloat(zoomSlider.value) }] });
+                await currentTrack.applyConstraints({ advanced: [{ zoom: parseFloat(zoomSlider.value) }] });
                 zoomBox.style.display = "block";
+            } else {
+                zoomBox.style.display = "none";
             }
 
-            statusText.innerText = "✅ ক্যামেরা চালু হয়েছে! আঙুল একটু দূরে রেখে ফোকাস করুন।";
-            startCamBtn.style.display = "none";
+            fingerCamBox.style.display = 'block';
+            fingerControls.style.display = 'block';
+            statusText.innerText = "✅ ব্যাক ক্যামেরা চালু হয়েছে! আঙুল ফোকাস করে ছাপ নিন।";
         } catch (err) {
-            statusText.innerText = "❌ ক্যামেরা চালু করা যাচ্ছে না: " + err.message;
+            statusText.innerText = "❌ ব্যাক ক্যামেরা চালু করা যাচ্ছে না: " + err.message;
         }
-    }
+    });
 
-    startCamBtn.addEventListener('click', startCamera);
-
-    // জুম স্লাইডার কন্ট্রোল
     zoomSlider.addEventListener('input', async () => {
-        if (!track) return;
+        if (!currentTrack) return;
         try {
-            await track.applyConstraints({ advanced: [{ zoom: parseFloat(zoomSlider.value) }] });
+            await currentTrack.applyConstraints({ advanced: [{ zoom: parseFloat(zoomSlider.value) }] });
         } catch (e) {}
     });
 
-    // স্ক্রিনে ট্যাপ করলে অটো-ফোকাস ট্রিগার করা
-    cameraBox.addEventListener('click', async () => {
-        if (!track) return;
-        try {
-            await track.applyConstraints({ advanced: [{ focusMode: "continuous" }] });
-            statusText.innerText = "🎯 ফোকাস রিফ্রেশ করা হয়েছে...";
-        } catch (e) {}
-    });
-
-    // ২. ফ্ল্যাশলাইট কন্ট্রোল (আলো নিয়ন্ত্রণসহ)
-    torchBtn.addEventListener('click', async () => {
-        if (!track) return alert("আগে ক্যামেরা চালু করুন!");
+    document.getElementById('torchBtn').addEventListener('click', async () => {
+        if (!currentTrack) return;
         try {
             torchOn = !torchOn;
-            await track.applyConstraints({ advanced: [{ torch: torchOn }] });
+            await currentTrack.applyConstraints({ advanced: [{ torch: torchOn }] });
         } catch (err) {
-            alert("এই ডিভাইসে ফ্ল্যাশলাইট কন্ট্রোল সাপোর্ট করছে না।");
+            alert("ফ্ল্যাশলাইট কন্ট্রোল সাপোর্ট করছে না।");
         }
     });
 
-    // ৩. উন্নত বায়োমেট্রিক ফিল্টার (Local Contrast Enhancement)
-    captureBtn.addEventListener('click', () => {
-        if (!track) return alert("আগে ক্যামেরা চালু করুন!");
-        
-        const ctx = canvas.getContext('2d');
-        const cropW = video.videoWidth * 0.35;
-        const cropH = video.videoHeight * 0.45;
-        const startX = (video.videoWidth - cropW) / 2;
-        const startY = (video.videoHeight - cropH) / 2;
+    document.getElementById('captureFingerBtn').addEventListener('click', () => {
+        const ctx = fingerCanvas.getContext('2d');
+        const cropW = fingerVideo.videoWidth * 0.35;
+        const cropH = fingerVideo.videoHeight * 0.45;
+        const startX = (fingerVideo.videoWidth - cropW) / 2;
+        const startY = (fingerVideo.videoHeight - cropH) / 2;
 
-        canvas.width = 240;
-        canvas.height = 320;
-        canvas.style.display = 'inline-block';
+        fingerCanvas.width = 220;
+        fingerCanvas.height = 290;
+        fingerCanvas.style.display = 'inline-block';
 
-        // প্রথমে ছবি আঁকা
-        ctx.drawImage(video, startX, startY, cropW, cropH, 0, 0, canvas.width, canvas.height);
+        ctx.drawImage(fingerVideo, startX, startY, cropW, cropH, 0, 0, fingerCanvas.width, fingerCanvas.height);
 
-        // পিক্সেল প্রসেসিং করে আঙুলের রেখা স্পষ্ট করা
-        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        // লোকাল থ্রেশহোল্ডিং ফিল্টার
+        const imgData = ctx.getImageData(0, 0, fingerCanvas.width, fingerCanvas.height);
         const data = imgData.data;
-
-        // গড় উজ্জ্বলতা (Average Brightness) বের করা
         let totalLum = 0;
-        const grays = new Uint8ClampedArray(canvas.width * canvas.height);
+        const grays = new Uint8ClampedArray(fingerCanvas.width * fingerCanvas.height);
+
         for (let i = 0, j = 0; i < data.length; i += 4, j++) {
             const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
             grays[j] = lum;
@@ -234,38 +310,45 @@
         }
         const avgLum = totalLum / grays.length;
 
-        // লোকাল থ্রেশহোল্ডিং প্রয়োগ যাতে সাদা হয়ে না যায়
         for (let i = 0, j = 0; i < data.length; i += 4, j++) {
-            // আশেপাশের পিক্সেলের সাথে তুলনা করে রেখা গাঢ় করা
             const val = grays[j] < (avgLum * 0.92) ? 20 : 245;
-            data[i] = val;     // R
-            data[i + 1] = val; // G
-            data[i + 2] = val; // B
+            data[i] = val;
+            data[i + 1] = val;
+            data[i + 2] = val;
         }
         ctx.putImageData(imgData, 0, 0);
 
-        capturedBase64 = canvas.toDataURL('image/png');
-        statusText.innerText = "✅ আঙুলের ছাপ প্রসেস হয়েছে! রেখা স্পষ্ট দেখা গেলে সেভ করুন।";
+        fingerBase64 = fingerCanvas.toDataURL('image/png');
+        stopCurrentCamera();
+        fingerCamBox.style.display = 'none';
+        fingerControls.style.display = 'none';
+        statusText.innerText = "✅ আঙুলের ছাপ নেওয়া সম্পন্ন! এবার নিচের বাটনে সেভ করুন।";
     });
 
-    // ৪. ব্যাকএন্ড সার্ভারে ডেটা পাঠানো
-    submitBtn.addEventListener('click', async () => {
+    // ==================== ৩. সার্ভারে ডেটা সেভ করা ====================
+    document.getElementById('submitBtn').addEventListener('click', async () => {
         const name = document.getElementById('userName').value.trim();
         const email = document.getElementById('userEmail').value.trim();
 
-        if (!name || !email || !capturedBase64) {
-            alert("অনুগ্রহ করে নাম, ইমেইল দিন এবং আঙুলের ছাপ ক্যাপচার করুন।");
+        if (!name || !email || !faceBase64 || !fingerBase64) {
+            alert("নাম, ইমেইল, মুখের ছবি এবং আঙুলের ছাপ—সবগুলোই সম্পন্ন করুন।");
             return;
         }
 
         statusText.innerText = "⏳ ডেটাবেসে সেভ হচ্ছে...";
+        const submitBtn = document.getElementById('submitBtn');
         submitBtn.disabled = true;
 
         try {
             const response = await fetch('/api/register', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name, email, fingerprint: capturedBase64 })
+                body: JSON.stringify({ 
+                    name, 
+                    email, 
+                    face: faceBase64, 
+                    fingerprint: fingerBase64 
+                })
             });
             const data = await response.json();
             statusText.innerText = data.message;
