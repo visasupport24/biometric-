@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel - Biometric Approval</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            margin: 0;
+            padding: 15px;
+        }
+        .container {
+            max-width: 750px;
+            margin: auto;
+            background: #1e293b;
+            padding: 20px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+        }
+        h2, h3 { color: #38bdf8; text-align: center; }
+        .form-box {
+            background: #0f172a;
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px solid #334155;
+            margin-bottom: 20px;
+        }
+        input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 11px;
+            margin: 6px 0 12px;
+            border-radius: 8px;
+            border: 1px solid #334155;
+            background: #1e293b;
+            color: white;
+            font-size: 15px;
+            color-scheme: dark;
+        }
+        button {
+            padding: 11px 16px;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .btn-approve { background: #10b981; color: #000; width: 100%; font-size: 16px; }
+        .btn-view { background: #38bdf8; color: #000; padding: 6px 10px; font-size: 12px; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 13px;
+        }
+        th, td {
+            padding: 10px;
+            border-bottom: 1px solid #334155;
+            text-align: left;
+        }
+        th { background: #0f172a; color: #94a3b8; }
+        .badge-pending { background: #f59e0b; color: #000; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; }
+        .badge-done { background: #10b981; color: #000; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; }
+        
+        /* বায়োমেট্রিক ভিউ মডাল */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            overflow-y: auto;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .modal-content {
+            max-width: 600px;
+            margin: auto;
+            background: #1e293b;
+            padding: 20px;
+            border-radius: 14px;
+            text-align: center;
+        }
+        .finger-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+            margin-top: 15px;
+        }
+        .finger-card {
+            background: #0f172a;
+            padding: 5px;
+            border-radius: 8px;
+            font-size: 10px;
+        }
+        .finger-card img {
+            width: 100%;
+            height: 75px;
+            object-fit: cover;
+            background: white;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🛡️ অ্যাডমিন প্যানেল</h2>
+    <p style="text-align:center; font-size:13px; color:#94a3b8;">এখান থেকে যে আবেদন নম্বর ও জন্মতারিখ যোগ করবেন, শুধুমাত্র তারাই বায়োমেট্রিক দিতে পারবে</p>
+
+    <div class="form-box">
+        <label>অ্যাডমিন পাসওয়ার্ড (ডিফল্ট: admin123)</label>
+        <input type="password" id="adminPass" placeholder="পাসওয়ার্ড দিন" value="admin123">
+
+        <label>আবেদন নম্বর (Application No)</label>
+        <input type="text" id="appNo" placeholder="যেমন: APP-202601">
+
+        <label>জন্মতারিখ (Date of Birth)</label>
+        <input type="date" id="dob">
+
+        <button class="btn-approve" id="approveBtn">✅ বায়োমেট্রিকের জন্য অনুমোদন দিন</button>
+        <p id="msg" style="text-align:center; font-weight:bold; color:#38bdf8;"></p>
+    </div>
+
+    <h3>অনুমোদিত আবেদনকারীদের তালিকা</h3>
+    <div style="overflow-x:auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th>আবেদন নম্বর</th>
+                    <th>জন্মতারিখ</th>
+                    <th>অবস্থা</th>
+                    <th>অ্যাকশন</th>
+                </tr>
+            </thead>
+            <tbody id="applicantTable"></tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ছবি ও ১০ আঙুল দেখার পপআপ -->
+<div class="modal" id="viewModal">
+    <div class="modal-content">
+        <h3 id="modalTitle">আবেদনকারীর বায়োমেট্রিক তথ্য</h3>
+        <img id="modalFace" src="" style="width:140px; height:170px; object-fit:cover; border-radius:10px; border:2px solid #38bdf8;">
+        <div class="finger-grid" id="modalFingers"></div>
+        <br>
+        <button onclick="document.getElementById('viewModal').style.display='none'" style="background:#ef4444; color:white;">বন্ধ করুন</button>
+    </div>
+</div>
+
+<script>
+    const fingerNamesBn = {
+        "R_Thumb": "ডান বৃদ্ধাঙ্গুলি", "R_Index": "ডান তর্জনী", "R_Middle": "ডান মধ্যমা", "R_Ring": "ডান অনামিকা", "R_Little": "ডান কনিষ্ঠা",
+        "L_Thumb": "বাম বৃদ্ধাঙ্গুলি", "L_Index": "বাম তর্জনী", "L_Middle": "বাম মধ্যমা", "L_Ring": "বাম অনামিকা", "L_Little": "বাম কনিষ্ঠা"
+    };
+
+    document.getElementById('approveBtn').addEventListener('click', async () => {
+        const adminPass = document.getElementById('adminPass').value;
+        const applicationNo = document.getElementById('appNo').value.trim();
+        const dob = document.getElementById('dob').value.trim();
+        const msg = document.getElementById('msg');
+
+        if (!applicationNo || !dob) {
+            alert("আবেদন নম্বর ও জন্মতারিখ দিন।");
+            return;
+        }
+
+        const res = await fetch('/api/admin/approve', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ applicationNo, dob, adminPass })
+        });
+        const data = await res.json();
+        msg.innerText = data.message;
+        if (data.success) {
+            document.getElementById('appNo').value = "";
+            loadList();
+        }
+    });
+
+    async function loadList() {
+        const res = await fetch('/api/admin/list');
+        const data = await res.json();
+        const tbody = document.getElementById('applicantTable');
+        tbody.innerHTML = "";
+
+        if (data.success) {
+            data.list.forEach(item => {
+                const badge = item.status === 'COMPLETED' 
+                    ? `<span class="badge-done">সম্পন্ন</span>` 
+                    : `<span class="badge-pending">অপেক্ষমাণ</span>`;
+                
+                const actionBtn = item.status === 'COMPLETED'
+                    ? `<button class="btn-view" onclick="viewDetails(${item.id})">👁️ ছবি দেখুন</button>`
+                    : `<span style="color:#64748b; font-size:11px;">এখনও দেয়নি</span>`;
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td><b>${item.application_no}</b></td>
+                        <td>${item.dob}</td>
+                        <td>${badge}</td>
+                        <td>${actionBtn}</td>
+                    </tr>
+                `;
+            });
+        }
+    }
+
+    async function viewDetails(id) {
+        const res = await fetch(`/api/admin/details/${id}`);
+        const data = await res.json();
+        if (data.success) {
+            const app = data.applicant;
+            document.getElementById('modalTitle').innerText = `আবেদন নম্বর: ${app.application_no} (${app.dob})`;
+            document.getElementById('modalFace').src = app.face_image;
+            
+            const fingers = JSON.parse(app.fingerprints_json);
+            const grid = document.getElementById('modalFingers');
+            grid.innerHTML = "";
+
+            Object.keys(fingerNamesBn).forEach(key => {
+                if (fingers[key]) {
+                    grid.innerHTML += `
+                        <div class="finger-card">
+                            <img src="${fingers[key]}">
+                            <div>${fingerNamesBn[key]}</div>
+                        </div>
+                    `;
+                }
+            });
+            document.getElementById('viewModal').style.display = 'block';
+        }
+    }
+
+    loadList();
+</script>
+
+</body>
+</html>
