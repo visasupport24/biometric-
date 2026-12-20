@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Biometric Fingerprint System</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            text-align: center;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 450px;
+            margin: auto;
+            background: #1e293b;
+            padding: 20px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+        }
+        input {
+            width: 90%;
+            padding: 12px;
+            margin: 8px 0;
+            border-radius: 8px;
+            border: 1px solid #334155;
+            background: #0f172a;
+            color: white;
+            font-size: 16px;
+        }
+        .camera-box {
+            position: relative;
+            width: 260px;
+            height: 320px;
+            margin: 15px auto;
+            border-radius: 15px;
+            overflow: hidden;
+            border: 2px solid #38bdf8;
+        }
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .guide {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 110px;
+            height: 160px;
+            border: 3px dashed #10b981;
+            border-radius: 55px;
+            box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
+        }
+        button {
+            padding: 12px 20px;
+            margin: 6px;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .btn-torch { background: #f59e0b; color: #000; }
+        .btn-capture { background: #10b981; color: #000; }
+        .btn-submit { background: #38bdf8; color: #000; width: 95%; margin-top: 15px; font-size: 17px; }
+        canvas {
+            margin-top: 15px;
+            border: 2px solid #10b981;
+            border-radius: 10px;
+            background: white;
+        }
+        #status {
+            margin-top: 15px;
+            font-weight: bold;
+            color: #38bdf8;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>বায়োমেট্রিক নিবন্ধন</h2>
+    <p style="font-size: 14px; color: #94a3b8;">তথ্য দিন এবং ফোনের ব্যাক ক্যামেরায় আঙুলের ছাপ নিন</p>
+
+    <input type="text" id="userName" placeholder="আপনার পূর্ণ নাম" required>
+    <input type="email" id="userEmail" placeholder="আপনার ইমেইল" required>
+
+    <div class="camera-box">
+        <video id="video" autoplay playsinline></video>
+        <div class="guide"></div>
+    </div>
+
+    <button type="button" class="btn-torch" id="torchBtn">💡 ফ্ল্যাশ অন/অফ</button>
+    <button type="button" class="btn-capture" id="captureBtn">📸 আঙুলের ছাপ নিন</button>
+
+    <div>
+        <canvas id="canvas" style="display:none;"></canvas>
+    </div>
+
+    <button type="button" class="btn-submit" id="submitBtn">ডেটাবেসে সেভ করুন</button>
+    <p id="status"></p>
+</div>
+
+<script>
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const torchBtn = document.getElementById('torchBtn');
+    const captureBtn = document.getElementById('captureBtn');
+    const submitBtn = document.getElementById('submitBtn');
+    const statusText = document.getElementById('status');
+
+    let track = null;
+    let torchOn = false;
+    let capturedBase64 = "";
+
+    // ১. ব্যাক ক্যামেরা চালু করা
+    async function startCamera() {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({
+                video: {
+                    facingMode: { ideal: "environment" },
+                    width: { ideal: 1280 },
+                    height: { ideal: 720 }
+                }
+            });
+            video.srcObject = stream;
+            track = stream.getVideoTracks()[0];
+        } catch (err) {
+            statusText.innerText = "ক্যামেরা চালু করা যাচ্ছে না! HTTPS চেক করুন।";
+        }
+    }
+
+    // ২. ফ্ল্যাশলাইট কন্ট্রোল
+    torchBtn.addEventListener('click', async () => {
+        if (!track) return;
+        try {
+            torchOn = !torchOn;
+            await track.applyConstraints({ advanced: [{ torch: torchOn }] });
+        } catch (err) {
+            alert("এই ডিভাইসে ফ্ল্যাশলাইট কন্ট্রোল সাপোর্ট করছে না।");
+        }
+    });
+
+    // ৩. ছবি তোলা এবং বায়োমেট্রিক ফিল্টার (Grayscale + High Contrast) প্রয়োগ
+    captureBtn.addEventListener('click', () => {
+        const ctx = canvas.getContext('2d');
+        const cropW = video.videoWidth * 0.42;
+        const cropH = video.videoHeight * 0.5;
+        const startX = (video.videoWidth - cropW) / 2;
+        const startY = (video.videoHeight - cropH) / 2;
+
+        canvas.width = 220;
+        canvas.height = 300;
+        canvas.style.display = 'inline-block';
+
+        // ছবি আঁকা এবং সাদা-কালো হাই-কনট্রাস্ট ফিল্টার দেওয়া
+        ctx.filter = 'grayscale(100%) contrast(220%) brightness(105%)';
+        ctx.drawImage(video, startX, startY, cropW, cropH, 0, 0, canvas.width, canvas.height);
+
+        // ছবির Base64 ডেটা সংরক্ষণ
+        capturedBase64 = canvas.toDataURL('image/png');
+        statusText.innerText = "✅ আঙুলের ছাপ ক্যাপচার হয়েছে! এখন সেভ করুন।";
+    });
+
+    // ৪. ব্যাকএন্ড সার্ভারে ডেটা পাঠানো
+    submitBtn.addEventListener('click', async () => {
+        const name = document.getElementById('userName').value.trim();
+        const email = document.getElementById('userEmail').value.trim();
+
+        if (!name || !email || !capturedBase64) {
+            alert("অনুগ্রহ করে নাম, ইমেইল দিন এবং আঙুলের ছাপ ক্যাপচার করুন।");
+            return;
+        }
+
+        statusText.innerText = "⏳ ডেটাবেসে সেভ হচ্ছে...";
+        submitBtn.disabled = true;
+
+        try {
+            const response = await fetch('/api/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, email, fingerprint: capturedBase64 })
+            });
+            const data = await response.json();
+            statusText.innerText = data.message;
+        } catch (err) {
+            statusText.innerText = "❌ সার্ভারে সংযোগ করা যাচ্ছে না!";
+        } finally {
+            submitBtn.disabled = false;
+        }
+    });
+
+    startCamera();
+</script>
+
+</body>
+</html>
