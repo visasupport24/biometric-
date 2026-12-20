@@ -165,19 +165,67 @@
     let faceBase64 = "";
     let fingerBase64 = "";
 
-    // ক্যামেরা বন্ধ করার ফাংশন (হার্ডওয়্যার ফ্রি করার বিরতিসহ)
+        // ক্যামেরা ও ফ্ল্যাশ সম্পূর্ণভাবে বন্ধ করার ফাংশন
     async function stopCurrentCamera() {
         if (currentStream) {
-            currentStream.getTracks().forEach(t => {
-                t.stop();
-            });
+            // ফ্ল্যাশ অন থাকলে আগে অফ করা
+            if (torchOn && currentTrack) {
+                try {
+                    await currentTrack.applyConstraints({ advanced: [{ torch: false }] });
+                } catch (e) {}
+            }
+            currentStream.getTracks().forEach(t => t.stop());
+            faceVideo.srcObject = null;
+            fingerVideo.srcObject = null;
             currentStream = null;
             currentTrack = null;
             torchOn = false;
-            // ফোনের ক্যামেরা হার্ডওয়্যার রিলিজ হওয়ার জন্য ৩০০ms অপেক্ষা
-            await new Promise(resolve => setTimeout(resolve, 300));
+            // ফোনের ক্যামেরা হার্ডওয়্যার পুরোপুরি ফ্রি হতে ৮০০ms অপেক্ষা
+            await new Promise(resolve => setTimeout(resolve, 800));
         }
     }
+
+    // ==================== ১. ফেস ক্যামেরা লজিক (ফলব্যাকসহ) ====================
+    const faceVideo = document.getElementById('faceVideo');
+    const faceCanvas = document.getElementById('faceCanvas');
+    const faceCamBox = document.getElementById('faceCamBox');
+    const faceControls = document.getElementById('faceControls');
+
+    document.getElementById('startFaceCamBtn').addEventListener('click', async () => {
+        await stopCurrentCamera();
+        document.getElementById('fingerCamBox').style.display = 'none';
+        document.getElementById('fingerControls').style.display = 'none';
+
+        statusText.innerText = "⏳ ফ্রন্ট ক্যামেরা চালু হচ্ছে...";
+        try {
+            currentStream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: "user" },
+                audio: false
+            });
+        } catch (err1) {
+            try {
+                // facingMode কাজ না করলে ডিভাইস লিস্ট থেকে ফ্রন্ট ক্যামেরা খুঁজে বের করা
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const videoDevices = devices.filter(d => d.kind === 'videoinput');
+                const frontCam = videoDevices.find(d => d.label.toLowerCase().includes('front') || d.label.toLowerCase().includes('user')) || videoDevices[0];
+
+                currentStream = await navigator.mediaDevices.getUserMedia({
+                    video: frontCam ? { deviceId: { exact: frontCam.deviceId } } : true,
+                    audio: false
+                });
+            } catch (err2) {
+                statusText.innerText = "❌ ফ্রন্ট ক্যামেরা ত্রুটি: " + err2.message;
+                return;
+            }
+        }
+
+        faceVideo.srcObject = currentStream;
+        currentTrack = currentStream.getVideoTracks()[0];
+        faceCamBox.style.display = 'block';
+        faceControls.style.display = 'block';
+        statusText.innerText = "✅ বৃত্তের ভেতরে মুখ রেখে ছবি তুলুন।";
+    });
+
 
     // ==================== ১. ফেস ক্যামেরা লজিক ====================
     const faceVideo = document.getElementById('faceVideo');
