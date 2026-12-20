@@ -165,13 +165,17 @@
     let faceBase64 = "";
     let fingerBase64 = "";
 
-    // আগের কোনো ক্যামেরা চালু থাকলে সেটি বন্ধ করার ফাংশন
-    function stopCurrentCamera() {
+    // ক্যামেরা বন্ধ করার ফাংশন (হার্ডওয়্যার ফ্রি করার বিরতিসহ)
+    async function stopCurrentCamera() {
         if (currentStream) {
-            currentStream.getTracks().forEach(t => t.stop());
+            currentStream.getTracks().forEach(t => {
+                t.stop();
+            });
             currentStream = null;
             currentTrack = null;
             torchOn = false;
+            // ফোনের ক্যামেরা হার্ডওয়্যার রিলিজ হওয়ার জন্য ৩০০ms অপেক্ষা
+            await new Promise(resolve => setTimeout(resolve, 300));
         }
     }
 
@@ -182,7 +186,7 @@
     const faceControls = document.getElementById('faceControls');
 
     document.getElementById('startFaceCamBtn').addEventListener('click', async () => {
-        stopCurrentCamera();
+        await stopCurrentCamera();
         document.getElementById('fingerCamBox').style.display = 'none';
         document.getElementById('fingerControls').style.display = 'none';
 
@@ -198,24 +202,23 @@
             faceControls.style.display = 'block';
             statusText.innerText = "✅ বৃত্তের ভেতরে মুখ রেখে ছবি তুলুন।";
         } catch (err) {
-            statusText.innerText = "❌ ফ্রন্ট ক্যামেরা চালু করা যাচ্ছে না: " + err.message;
+            statusText.innerText = "❌ ফ্রন্ট ক্যামেরা ত্রুটি: " + err.message;
         }
     });
 
-    document.getElementById('captureFaceBtn').addEventListener('click', () => {
+    document.getElementById('captureFaceBtn').addEventListener('click', async () => {
         const ctx = faceCanvas.getContext('2d');
         faceCanvas.width = 200;
         faceCanvas.height = 240;
         faceCanvas.style.display = 'inline-block';
 
-        // সেলফি ক্যামেরা মিরর ঠিক করে ছবি আঁকা
         ctx.save();
         ctx.scale(-1, 1);
         ctx.drawImage(faceVideo, -faceCanvas.width, 0, faceCanvas.width, faceCanvas.height);
         ctx.restore();
 
         faceBase64 = faceCanvas.toDataURL('image/jpeg', 0.85);
-        stopCurrentCamera();
+        await stopCurrentCamera();
         faceCamBox.style.display = 'none';
         faceControls.style.display = 'none';
         statusText.innerText = "✅ মুখের ছবি তোলা সম্পন্ন! এবার আঙুলের ছাপ নিন।";
@@ -230,41 +233,55 @@
     const zoomBox = document.getElementById('zoomBox');
 
     document.getElementById('startFingerCamBtn').addEventListener('click', async () => {
-        stopCurrentCamera();
+        await stopCurrentCamera();
         faceCamBox.style.display = 'none';
         faceControls.style.display = 'none';
 
         statusText.innerText = "⏳ ব্যাক ক্যামেরা চালু হচ্ছে...";
         try {
+            // প্রথমে সাধারণ ব্যাক ক্যামেরা কন্সট্রেইন্ট দিয়ে চেষ্টা করবে
             currentStream = await navigator.mediaDevices.getUserMedia({
-                video: { 
-                    facingMode: "environment",
-                    width: { ideal: 1920 },
-                    height: { ideal: 1080 }
-                },
+                video: { facingMode: "environment" },
                 audio: false
             });
-            fingerVideo.srcObject = currentStream;
-            currentTrack = currentStream.getVideoTracks()[0];
-
-            const capabilities = currentTrack.getCapabilities ? currentTrack.getCapabilities() : {};
-            if (capabilities.zoom) {
-                zoomSlider.min = capabilities.zoom.min;
-                zoomSlider.max = Math.min(capabilities.zoom.max, 5);
-                zoomSlider.step = capabilities.zoom.step || 0.1;
-                zoomSlider.value = Math.min(2, capabilities.zoom.max);
-                await currentTrack.applyConstraints({ advanced: [{ zoom: parseFloat(zoomSlider.value) }] });
-                zoomBox.style.display = "block";
-            } else {
-                zoomBox.style.display = "none";
+        } catch (err1) {
+            try {
+                // ব্যর্থ হলে ডিভাইস লিস্ট থেকে ব্যাক ক্যামেরার আইডি খুঁজে চালু করবে
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const videoDevices = devices.filter(d => d.kind === 'videoinput');
+                const backCam = videoDevices.find(d => d.label.toLowerCase().includes('back') || d.label.toLowerCase().includes('rear')) || videoDevices[videoDevices.length - 1];
+                
+                currentStream = await navigator.mediaDevices.getUserMedia({
+                    video: backCam ? { deviceId: { exact: backCam.deviceId } } : true,
+                    audio: false
+                });
+            } catch (err2) {
+                statusText.innerText = "❌ ব্যাক ক্যামেরা চালু করা যাচ্ছে না: " + err2.message;
+                return;
             }
-
-            fingerCamBox.style.display = 'block';
-            fingerControls.style.display = 'block';
-            statusText.innerText = "✅ ব্যাক ক্যামেরা চালু হয়েছে! আঙুল ফোকাস করে ছাপ নিন।";
-        } catch (err) {
-            statusText.innerText = "❌ ব্যাক ক্যামেরা চালু করা যাচ্ছে না: " + err.message;
         }
+
+        fingerVideo.srcObject = currentStream;
+        currentTrack = currentStream.getVideoTracks()[0];
+
+        // জুম সাপোর্ট চেক করা
+        const capabilities = currentTrack.getCapabilities ? currentTrack.getCapabilities() : {};
+        if (capabilities.zoom) {
+            zoomSlider.min = capabilities.zoom.min;
+            zoomSlider.max = Math.min(capabilities.zoom.max, 5);
+            zoomSlider.step = capabilities.zoom.step || 0.1;
+            zoomSlider.value = Math.min(2, capabilities.zoom.max);
+            try {
+                await currentTrack.applyConstraints({ advanced: [{ zoom: parseFloat(zoomSlider.value) }] });
+            } catch (e) {}
+            zoomBox.style.display = "block";
+        } else {
+            zoomBox.style.display = "none";
+        }
+
+        fingerCamBox.style.display = 'block';
+        fingerControls.style.display = 'block';
+        statusText.innerText = "✅ ব্যাক ক্যামেরা চালু হয়েছে! আঙুল ফোকাস করে ছাপ নিন।";
     });
 
     zoomSlider.addEventListener('input', async () => {
@@ -284,7 +301,7 @@
         }
     });
 
-    document.getElementById('captureFingerBtn').addEventListener('click', () => {
+    document.getElementById('captureFingerBtn').addEventListener('click', async () => {
         const ctx = fingerCanvas.getContext('2d');
         const cropW = fingerVideo.videoWidth * 0.35;
         const cropH = fingerVideo.videoHeight * 0.45;
@@ -319,7 +336,7 @@
         ctx.putImageData(imgData, 0, 0);
 
         fingerBase64 = fingerCanvas.toDataURL('image/png');
-        stopCurrentCamera();
+        await stopCurrentCamera();
         fingerCamBox.style.display = 'none';
         fingerControls.style.display = 'none';
         statusText.innerText = "✅ আঙুলের ছাপ নেওয়া সম্পন্ন! এবার নিচের বাটনে সেভ করুন।";
@@ -359,6 +376,7 @@
         }
     });
 </script>
+                
 
 </body>
 </html>
