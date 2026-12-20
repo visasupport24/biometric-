@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Biometric Face & 10-Fingerprint System</title>
+    <title>Biometric Verification & Enrollment</title>
     <style>
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -50,6 +50,10 @@
             color: white;
             font-size: 16px;
             color-scheme: dark;
+        }
+        input:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
         }
         .camera-box {
             position: relative;
@@ -99,13 +103,13 @@
             cursor: pointer;
             transition: 0.2s;
         }
+        .btn-verify { background: #38bdf8; color: #000; width: 94%; font-size: 16px; padding: 13px; margin-top: 8px; }
         .btn-face { background: #38bdf8; color: #000; font-size: 14px; }
         .btn-finger-cam { background: #a855f7; color: #fff; font-size: 14px; }
         .btn-torch { background: #f59e0b; color: #000; }
         .btn-capture { background: #10b981; color: #000; font-size: 14px; }
         .btn-submit { background: #22c55e; color: #000; width: 95%; margin-top: 15px; font-size: 17px; padding: 14px; }
         
-        /* ১০ আঙুলের গ্রিড বাটন */
         .hand-title {
             font-size: 13px;
             color: #94a3b8;
@@ -174,7 +178,7 @@
 
 <div class="container">
     <h2>বায়োমেট্রিক নিবন্ধন</h2>
-    <p style="font-size: 13px; color: #94a3b8;">আবেদন নম্বর, জন্মতারিখ, মুখের ছবি ও ১০ আঙুলের ছাপ দিন</p>
+    <p style="font-size: 13px; color: #94a3b8;">অ্যাডমিন অনুমোদিত আবেদন নম্বর ও জন্মতারিখ দিয়ে শুরু করুন</p>
 
     <div class="input-group">
         <label for="applicationNo">আবেদন নম্বর</label>
@@ -186,75 +190,129 @@
         <input type="date" id="dob" required>
     </div>
 
-    <!-- ধাপ ১: মুখের ছবি -->
-    <div class="step-box">
-        <h3 style="margin-top:0; color:#38bdf8;">১. মুখের ছবি (Face Capture)</h3>
-        <button type="button" class="btn-face" id="startFaceCamBtn">🤳 ফ্রন্ট ক্যামেরা চালু করুন</button>
+    <button type="button" class="btn-verify" id="verifyBtn">🔍 যাচাই করে বায়োমেট্রিক শুরু করুন</button>
+    <p id="verifyMsg" style="font-weight:bold; font-size:14px;"></p>
+
+    <!-- শুধুমাত্র যাচাই সফল হলে এই অংশটি আনলক হবে -->
+    <div id="biometricSection" style="display:none;">
         
-        <div class="camera-box" id="faceCamBox">
-            <video id="faceVideo" autoplay playsinline style="transform: scaleX(-1);"></video>
-            <div class="face-guide"></div>
-        </div>
-        
-        <div id="faceControls" style="display:none;">
-            <button type="button" class="btn-capture" id="captureFaceBtn">📸 মুখের ছবি তুলুন</button>
-        </div>
-        <div><canvas id="faceCanvas" style="display:none;"></canvas></div>
-    </div>
-
-    <!-- ধাপ ২: ১০টি আঙুলের ছাপ -->
-    <div class="step-box">
-        <h3 style="margin-top:0; color:#10b981;">২. ১০টি আঙুলের ছাপ (<span id="fingerCount">0</span>/10)</h3>
-        <p style="font-size: 12px; color: #94a3b8; margin-top:-8px;">নিচ থেকে একটি করে আঙুল সিলেক্ট করে ছাপ নিন</p>
-
-        <div class="hand-title">ডান হাত (Right Hand)</div>
-        <div class="finger-grid">
-            <button type="button" class="finger-btn active" data-finger="R_Thumb">ডান বৃদ্ধাঙ্গুলি</button>
-            <button type="button" class="finger-btn" data-finger="R_Index">ডান তর্জনী</button>
-            <button type="button" class="finger-btn" data-finger="R_Middle">ডান মধ্যমা</button>
-            <button type="button" class="finger-btn" data-finger="R_Ring">ডান অনামিকা</button>
-            <button type="button" class="finger-btn" data-finger="R_Little" style="grid-column: span 2;">ডান কনিষ্ঠা</button>
-        </div>
-
-        <div class="hand-title">বাম হাত (Left Hand)</div>
-        <div class="finger-grid">
-            <button type="button" class="finger-btn" data-finger="L_Thumb">বাম বৃদ্ধাঙ্গুলি</button>
-            <button type="button" class="finger-btn" data-finger="L_Index">বাম তর্জনী</button>
-            <button type="button" class="finger-btn" data-finger="L_Middle">বাম মধ্যমা</button>
-            <button type="button" class="finger-btn" data-finger="L_Ring">বাম অনামিকা</button>
-            <button type="button" class="finger-btn" data-finger="L_Little" style="grid-column: span 2;">বাম কনিষ্ঠা</button>
-        </div>
-
-        <p id="selectedFingerLabel" style="color: #38bdf8; font-weight: bold; font-size: 14px;">বর্তমান আঙুল: ডান বৃদ্ধাঙ্গুলি</p>
-
-        <button type="button" class="btn-finger-cam" id="startFingerCamBtn">📷 ব্যাক ক্যামেরা চালু করুন</button>
-        
-        <div class="camera-box" id="fingerCamBox">
-            <video id="fingerVideo" autoplay playsinline></video>
-            <div class="finger-guide"></div>
-        </div>
-
-        <div id="fingerControls" style="display:none;">
-            <div style="margin: 8px auto; width: 85%;" id="zoomBox">
-                <label style="font-size: 12px; color: #cbd5e1;">🔍 জুম অ্যাডজাস্ট করুন:</label>
-                <input type="range" id="zoomSlider" min="1" max="4" step="0.1" value="1" style="width:100%;">
+        <!-- ধাপ ১: মুখের ছবি -->
+        <div class="step-box">
+            <h3 style="margin-top:0; color:#38bdf8;">১. মুখের ছবি (Face Capture)</h3>
+            <button type="button" class="btn-face" id="startFaceCamBtn">🤳 ফ্রন্ট ক্যামেরা চালু করুন</button>
+            
+            <div class="camera-box" id="faceCamBox">
+                <video id="faceVideo" autoplay playsinline style="transform: scaleX(-1);"></video>
+                <div class="face-guide"></div>
             </div>
-            <button type="button" class="btn-torch" id="torchBtn">💡 ফ্ল্যাশ</button>
-            <button type="button" class="btn-capture" id="captureFingerBtn">📸 ছাপ ক্যাপচার করুন</button>
+            
+            <div id="faceControls" style="display:none;">
+                <button type="button" class="btn-capture" id="captureFaceBtn">📸 মুখের ছবি তুলুন</button>
+            </div>
+            <div><canvas id="faceCanvas" style="display:none;"></canvas></div>
         </div>
 
-        <canvas id="hiddenFingerCanvas" style="display:none;"></canvas>
-        
-        <!-- তোলা ১০ আঙুলের প্রিভিউ গ্যালারি -->
-        <div class="preview-grid" id="previewGrid"></div>
+        <!-- ধাপ ২: ১০টি আঙুলের ছাপ -->
+        <div class="step-box">
+            <h3 style="margin-top:0; color:#10b981;">২. ১০টি আঙুলের ছাপ (<span id="fingerCount">0</span>/10)</h3>
+            <p style="font-size: 12px; color: #94a3b8; margin-top:-8px;">নিচ থেকে একটি করে আঙুল সিলেক্ট করে ছাপ নিন</p>
+
+            <div class="hand-title">ডান হাত (Right Hand)</div>
+            <div class="finger-grid">
+                <button type="button" class="finger-btn active" data-finger="R_Thumb">ডান বৃদ্ধাঙ্গুলি</button>
+                <button type="button" class="finger-btn" data-finger="R_Index">ডান তর্জনী</button>
+                <button type="button" class="finger-btn" data-finger="R_Middle">ডান মধ্যমা</button>
+                <button type="button" class="finger-btn" data-finger="R_Ring">ডান অনামিকা</button>
+                <button type="button" class="finger-btn" data-finger="R_Little" style="grid-column: span 2;">ডান কনিষ্ঠা</button>
+            </div>
+
+            <div class="hand-title">বাম হাত (Left Hand)</div>
+            <div class="finger-grid">
+                <button type="button" class="finger-btn" data-finger="L_Thumb">বাম বৃদ্ধাঙ্গুলি</button>
+                <button type="button" class="finger-btn" data-finger="L_Index">বাম তর্জনী</button>
+                <button type="button" class="finger-btn" data-finger="L_Middle">বাম মধ্যমা</button>
+                <button type="button" class="finger-btn" data-finger="L_Ring">বাম অনামিকা</button>
+                <button type="button" class="finger-btn" data-finger="L_Little" style="grid-column: span 2;">বাম কনিষ্ঠা</button>
+            </div>
+
+            <p id="selectedFingerLabel" style="color: #38bdf8; font-weight: bold; font-size: 14px;">বর্তমান আঙুল: ডান বৃদ্ধাঙ্গুলি</p>
+
+            <button type="button" class="btn-finger-cam" id="startFingerCamBtn">📷 ব্যাক ক্যামেরা চালু করুন</button>
+            
+            <div class="camera-box" id="fingerCamBox">
+                <video id="fingerVideo" autoplay playsinline></video>
+                <div class="finger-guide"></div>
+            </div>
+
+            <div id="fingerControls" style="display:none;">
+                <div style="margin: 8px auto; width: 85%;" id="zoomBox">
+                    <label style="font-size: 12px; color: #cbd5e1;">🔍 জুম অ্যাডজাস্ট করুন:</label>
+                    <input type="range" id="zoomSlider" min="1" max="4" step="0.1" value="1" style="width:100%;">
+                </div>
+                <button type="button" class="btn-torch" id="torchBtn">💡 ফ্ল্যাশ</button>
+                <button type="button" class="btn-capture" id="captureFingerBtn">📸 ছাপ ক্যাপচার করুন</button>
+            </div>
+
+            <canvas id="hiddenFingerCanvas" style="display:none;"></canvas>
+            <div class="preview-grid" id="previewGrid"></div>
+        </div>
+
+        <button type="button" class="btn-submit" id="submitBtn">সব তথ্য ডেটাবেসে সেভ করুন</button>
     </div>
 
-    <button type="button" class="btn-submit" id="submitBtn">সব তথ্য ডেটাবেসে সেভ করুন</button>
     <p id="status"></p>
 </div>
 
 <script>
     const statusText = document.getElementById('status');
+    const verifyMsg = document.getElementById('verifyMsg');
+    const biometricSection = document.getElementById('biometricSection');
+    const appNoInput = document.getElementById('applicationNo');
+    const dobInput = document.getElementById('dob');
+    const verifyBtn = document.getElementById('verifyBtn');
+
+    // ==================== ০. আবেদন নম্বর ও জন্মতারিখ যাচাই ====================
+    verifyBtn.addEventListener('click', async () => {
+        const applicationNo = appNoInput.value.trim();
+        const dob = dobInput.value.trim();
+
+        if (!applicationNo || !dob) {
+            alert("আবেদন নম্বর এবং জন্মতারিখ দিন।");
+            return;
+        }
+
+        verifyBtn.disabled = true;
+        verifyMsg.style.color = "#38bdf8";
+        verifyMsg.innerText = "⏳ যাচাই করা হচ্ছে...";
+
+        try {
+            const res = await fetch('/api/verify-applicant', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ applicationNo, dob })
+            });
+            const data = await res.json();
+
+            if (data.success) {
+                verifyMsg.style.color = "#10b981";
+                verifyMsg.innerText = data.message;
+                appNoInput.disabled = true;
+                dobInput.disabled = true;
+                verifyBtn.style.display = "none";
+                biometricSection.style.display = "block"; // বায়োমেট্রিক সেকশন আনলক
+            } else {
+                verifyMsg.style.color = "#ef4444";
+                verifyMsg.innerText = data.message;
+                verifyBtn.disabled = false;
+            }
+        } catch (err) {
+            verifyMsg.style.color = "#ef4444";
+            verifyMsg.innerText = "❌ সার্ভারে সংযোগ করা যাচ্ছে না!";
+            verifyBtn.disabled = false;
+        }
+    });
+
+    // ==================== ক্যামেরা ও বায়োমেট্রিক লজিক ====================
     const faceVideo = document.getElementById('faceVideo');
     const faceCanvas = document.getElementById('faceCanvas');
     const faceCamBox = document.getElementById('faceCamBox');
@@ -275,24 +333,15 @@
     let torchOn = false;
 
     let faceBase64 = "";
-    let fingerprintsData = {}; // ১০টি আঙুলের ডেটা জমা থাকবে
+    let fingerprintsData = {};
     let selectedFingerKey = "R_Thumb";
 
     const fingerNamesBn = {
-        "R_Thumb": "ডান বৃদ্ধাঙ্গুলি",
-        "R_Index": "ডান তর্জনী",
-        "R_Middle": "ডান মধ্যমা",
-        "R_Ring": "ডান অনামিকা",
-        "R_Little": "ডান কনিষ্ঠা",
-        "L_Thumb": "বাম বৃদ্ধাঙ্গুলি",
-        "L_Index": "বাম তর্জনী",
-        "L_Middle": "বাম মধ্যমা",
-        "L_Ring": "বাম অনামিকা",
-        "L_Little": "বাম কনিষ্ঠা"
+        "R_Thumb": "ডান বৃদ্ধাঙ্গুলি", "R_Index": "ডান তর্জনী", "R_Middle": "ডান মধ্যমা", "R_Ring": "ডান অনামিকা", "R_Little": "ডান কনিষ্ঠা",
+        "L_Thumb": "বাম বৃদ্ধাঙ্গুলি", "L_Index": "বাম তর্জনী", "L_Middle": "বাম মধ্যমা", "L_Ring": "বাম অনামিকা", "L_Little": "বাম কনিষ্ঠা"
     };
     const fingerKeysOrder = Object.keys(fingerNamesBn);
 
-    // আঙুল সিলেক্ট করার বাটন লজিক
     const fingerBtns = document.querySelectorAll('.finger-btn');
     fingerBtns.forEach(btn => {
         btn.addEventListener('click', () => {
@@ -306,9 +355,7 @@
     async function stopCurrentCamera() {
         if (currentStream) {
             if (torchOn && currentTrack) {
-                try {
-                    await currentTrack.applyConstraints({ advanced: [{ torch: false }] });
-                } catch (e) {}
+                try { await currentTrack.applyConstraints({ advanced: [{ torch: false }] }); } catch (e) {}
             }
             currentStream.getTracks().forEach(t => t.stop());
             faceVideo.srcObject = null;
@@ -320,7 +367,7 @@
         }
     }
 
-    // ==================== ১. ফেস ক্যামেরা লজিক ====================
+    // ১. ফেস ক্যামেরা
     document.getElementById('startFaceCamBtn').addEventListener('click', async () => {
         await stopCurrentCamera();
         fingerCamBox.style.display = 'none';
@@ -328,19 +375,14 @@
 
         statusText.innerText = "⏳ ফ্রন্ট ক্যামেরা চালু হচ্ছে...";
         try {
-            currentStream = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: "user" },
-                audio: false
-            });
+            currentStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
         } catch (err1) {
             try {
                 const devices = await navigator.mediaDevices.enumerateDevices();
                 const videoDevices = devices.filter(d => d.kind === 'videoinput');
                 const frontCam = videoDevices.find(d => d.label.toLowerCase().includes('front') || d.label.toLowerCase().includes('user')) || videoDevices[0];
-
                 currentStream = await navigator.mediaDevices.getUserMedia({
-                    video: frontCam ? { deviceId: { exact: frontCam.deviceId } } : true,
-                    audio: false
+                    video: frontCam ? { deviceId: { exact: frontCam.deviceId } } : true, audio: false
                 });
             } catch (err2) {
                 statusText.innerText = "❌ ফ্রন্ট ক্যামেরা ত্রুটি: " + err2.message;
@@ -373,7 +415,7 @@
         statusText.innerText = "✅ মুখের ছবি তোলা সম্পন্ন! এবার ১০টি আঙুলের ছাপ নিন।";
     });
 
-    // ==================== ২. ১০ আঙুলের ফিঙ্গারপ্রিন্ট ক্যামেরা লজিক ====================
+    // ২. ফিঙ্গারপ্রিন্ট ক্যামেরা
     document.getElementById('startFingerCamBtn').addEventListener('click', async () => {
         await stopCurrentCamera();
         faceCamBox.style.display = 'none';
@@ -381,19 +423,14 @@
 
         statusText.innerText = "⏳ ব্যাক ক্যামেরা চালু হচ্ছে...";
         try {
-            currentStream = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: "environment" },
-                audio: false
-            });
+            currentStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
         } catch (err1) {
             try {
                 const devices = await navigator.mediaDevices.enumerateDevices();
                 const videoDevices = devices.filter(d => d.kind === 'videoinput');
                 const backCam = videoDevices.find(d => d.label.toLowerCase().includes('back') || d.label.toLowerCase().includes('rear')) || videoDevices[videoDevices.length - 1];
-                
                 currentStream = await navigator.mediaDevices.getUserMedia({
-                    video: backCam ? { deviceId: { exact: backCam.deviceId } } : true,
-                    audio: false
+                    video: backCam ? { deviceId: { exact: backCam.deviceId } } : true, audio: false
                 });
             } catch (err2) {
                 statusText.innerText = "❌ ব্যাক ক্যামেরা চালু করা যাচ্ছে না: " + err2.message;
@@ -410,9 +447,7 @@
             zoomSlider.max = Math.min(capabilities.zoom.max, 5);
             zoomSlider.step = capabilities.zoom.step || 0.1;
             zoomSlider.value = Math.min(2, capabilities.zoom.max);
-            try {
-                await currentTrack.applyConstraints({ advanced: [{ zoom: parseFloat(zoomSlider.value) }] });
-            } catch (e) {}
+            try { await currentTrack.applyConstraints({ advanced: [{ zoom: parseFloat(zoomSlider.value) }] }); } catch (e) {}
             zoomBox.style.display = "block";
         } else {
             zoomBox.style.display = "none";
@@ -425,9 +460,7 @@
 
     zoomSlider.addEventListener('input', async () => {
         if (!currentTrack) return;
-        try {
-            await currentTrack.applyConstraints({ advanced: [{ zoom: parseFloat(zoomSlider.value) }] });
-        } catch (e) {}
+        try { await currentTrack.applyConstraints({ advanced: [{ zoom: parseFloat(zoomSlider.value) }] }); } catch (e) {}
     });
 
     document.getElementById('torchBtn').addEventListener('click', async () => {
@@ -435,12 +468,9 @@
         try {
             torchOn = !torchOn;
             await currentTrack.applyConstraints({ advanced: [{ torch: torchOn }] });
-        } catch (err) {
-            alert("ফ্ল্যাশলাইট কন্ট্রোল সাপোর্ট করছে না।");
-        }
+        } catch (err) { alert("ফ্ল্যাশলাইট কন্ট্রোল সাপোর্ট করছে না।"); }
     });
 
-    // একটি করে আঙুলের ছাপ তোলা এবং পরের আঙুলে অটোমেটিক চলে যাওয়া
     document.getElementById('captureFingerBtn').addEventListener('click', () => {
         const ctx = hiddenFingerCanvas.getContext('2d');
         const cropW = fingerVideo.videoWidth * 0.35;
@@ -450,7 +480,6 @@
 
         hiddenFingerCanvas.width = 160;
         hiddenFingerCanvas.height = 210;
-
         ctx.drawImage(fingerVideo, startX, startY, cropW, cropH, 0, 0, hiddenFingerCanvas.width, hiddenFingerCanvas.height);
 
         const imgData = ctx.getImageData(0, 0, hiddenFingerCanvas.width, hiddenFingerCanvas.height);
@@ -467,30 +496,22 @@
 
         for (let i = 0, j = 0; i < data.length; i += 4, j++) {
             const val = grays[j] < (avgLum * 0.92) ? 20 : 245;
-            data[i] = val;
-            data[i + 1] = val;
-            data[i + 2] = val;
+            data[i] = val; data[i + 1] = val; data[i + 2] = val;
         }
         ctx.putImageData(imgData, 0, 0);
 
-        const capturedImg = hiddenFingerCanvas.toDataURL('image/png');
-        fingerprintsData[selectedFingerKey] = capturedImg;
+        fingerprintsData[selectedFingerKey] = hiddenFingerCanvas.toDataURL('image/png');
 
-        // বাটনকে সবুজ (Done) মার্ক করা
         const currentBtn = document.querySelector(`.finger-btn[data-finger="${selectedFingerKey}"]`);
         if (currentBtn) {
             currentBtn.classList.add('done');
-            if (!currentBtn.innerText.includes('✓')) {
-                currentBtn.innerText += ' ✓';
-            }
+            if (!currentBtn.innerText.includes('✓')) currentBtn.innerText += ' ✓';
         }
 
-        // কাউন্টার ও প্রিভিউ গ্যালারি আপডেট
         const count = Object.keys(fingerprintsData).length;
         fingerCountSpan.innerText = count;
         renderPreviews();
 
-        // অটোমেটিক পরবর্তী বাকি থাকা আঙুলে সুইচ করা
         const nextFinger = fingerKeysOrder.find(k => !fingerprintsData[k]);
         if (nextFinger) {
             const nextBtn = document.querySelector(`.finger-btn[data-finger="${nextFinger}"]`);
@@ -516,18 +537,18 @@
         });
     }
 
-    // ==================== ৩. সার্ভারে ১০ আঙুল ও সব ডেটা সেভ করা ====================
+    // ৩. সেভ করা
     document.getElementById('submitBtn').addEventListener('click', async () => {
-        const applicationNo = document.getElementById('applicationNo').value.trim();
-        const dob = document.getElementById('dob').value.trim();
+        const applicationNo = appNoInput.value.trim();
+        const dob = dobInput.value.trim();
         const count = Object.keys(fingerprintsData).length;
 
-        if (!applicationNo || !dob || !faceBase64 || count < 10) {
-            alert(`অনুগ্রহ করে আবেদন নম্বর, জন্মতারিখ, মুখের ছবি এবং ১০টি আঙুলের সবগুলো ছাপ দিন। (বর্তমানে ${count}/10 টি আঙুল নেওয়া হয়েছে)`);
+        if (!faceBase64 || count < 10) {
+            alert(`মুখের ছবি এবং ১০টি আঙুলের সবগুলো ছাপ দিন। (বর্তমানে ${count}/10 টি নেওয়া হয়েছে)`);
             return;
         }
 
-        statusText.innerText = "⏳ ১০টি আঙুলের ছাপ ও তথ্য ডেটাবেসে সেভ হচ্ছে...";
+        statusText.innerText = "⏳ ডেটাবেসে সেভ হচ্ছে...";
         const submitBtn = document.getElementById('submitBtn');
         submitBtn.disabled = true;
 
@@ -535,15 +556,13 @@
             const response = await fetch('/api/register', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ 
-                    applicationNo, 
-                    dob, 
-                    face: faceBase64, 
-                    fingerprints: fingerprintsData 
-                })
+                body: JSON.stringify({ applicationNo, dob, face: faceBase64, fingerprints: fingerprintsData })
             });
             const data = await response.json();
             statusText.innerText = data.message;
+            if (data.success) {
+                biometricSection.style.display = "none";
+            }
         } catch (err) {
             statusText.innerText = "❌ সার্ভারে সংযোগ করা যাচ্ছে না!";
         } finally {
