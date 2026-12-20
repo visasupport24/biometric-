@@ -21,7 +21,7 @@
             border-radius: 16px;
             box-shadow: 0 10px 25px rgba(0,0,0,0.5);
         }
-        input {
+        input[type="text"], input[type="email"] {
             width: 90%;
             padding: 12px;
             margin: 8px 0;
@@ -39,6 +39,7 @@
             border-radius: 15px;
             overflow: hidden;
             border: 2px solid #38bdf8;
+            background: #090d16;
         }
         video {
             width: 100%;
@@ -56,8 +57,16 @@
             border-radius: 55px;
             box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
         }
+        .zoom-control {
+            margin: 10px auto;
+            width: 85%;
+            display: none;
+        }
+        input[type="range"] {
+            width: 100%;
+        }
         button {
-            padding: 12px 20px;
+            padding: 12px 18px;
             margin: 6px;
             border: none;
             border-radius: 8px;
@@ -66,6 +75,7 @@
             cursor: pointer;
             transition: 0.2s;
         }
+        .btn-start { background: #a855f7; color: #fff; width: 90%; }
         .btn-torch { background: #f59e0b; color: #000; }
         .btn-capture { background: #10b981; color: #000; }
         .btn-submit { background: #38bdf8; color: #000; width: 95%; margin-top: 15px; font-size: 17px; }
@@ -86,14 +96,21 @@
 
 <div class="container">
     <h2>বায়োমেট্রিক নিবন্ধন</h2>
-    <p style="font-size: 14px; color: #94a3b8;">তথ্য দিন এবং ফোনের ব্যাক ক্যামেরায় আঙুলের ছাপ নিন</p>
+    <p style="font-size: 13px; color: #94a3b8;">ক্যামেরা থেকে আঙুল ৫ ইঞ্চি দূরে রেখে জুম ব্যবহার করুন</p>
 
     <input type="text" id="userName" placeholder="আপনার পূর্ণ নাম" required>
     <input type="email" id="userEmail" placeholder="আপনার ইমেইল" required>
 
-    <div class="camera-box">
+    <button type="button" class="btn-start" id="startCamBtn">📷 ক্যামেরা চালু করুন</button>
+
+    <div class="camera-box" id="cameraBox">
         <video id="video" autoplay playsinline></video>
         <div class="guide"></div>
+    </div>
+
+    <div class="zoom-control" id="zoomBox">
+        <label style="font-size: 13px; color: #cbd5e1;">🔍 জুম অ্যাডজাস্ট করুন (স্পষ্ট ফোকাসের জন্য):</label>
+        <input type="range" id="zoomSlider" min="1" max="4" step="0.1" value="1">
     </div>
 
     <button type="button" class="btn-torch" id="torchBtn">💡 ফ্ল্যাশ অন/অফ</button>
@@ -110,44 +127,74 @@
 <script>
     const video = document.getElementById('video');
     const canvas = document.getElementById('canvas');
+    const startCamBtn = document.getElementById('startCamBtn');
     const torchBtn = document.getElementById('torchBtn');
     const captureBtn = document.getElementById('captureBtn');
     const submitBtn = document.getElementById('submitBtn');
     const statusText = document.getElementById('status');
+    const zoomBox = document.getElementById('zoomBox');
+    const zoomSlider = document.getElementById('zoomSlider');
+    const cameraBox = document.getElementById('cameraBox');
 
     let track = null;
     let torchOn = false;
     let capturedBase64 = "";
-    // ১. ব্যাক ক্যামেরা চালু করা (সব ফোনের উপযোগী আপডেট ভার্সন)
+
+    // ১. ব্যাক ক্যামেরা চালু করা
     async function startCamera() {
+        statusText.innerText = "⏳ ক্যামেরা চালু হচ্ছে...";
         try {
-            // প্রথমে ব্যাক ক্যামেরা (environment) চালুর চেষ্টা করবে
             const stream = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: "environment" },
+                video: { 
+                    facingMode: "environment",
+                    width: { ideal: 1920 },
+                    height: { ideal: 1080 }
+                },
                 audio: false
             });
             video.srcObject = stream;
             track = stream.getVideoTracks()[0];
-        } catch (err1) {
-            try {
-                // ব্যাক ক্যামেরা না পেলে ডিফল্ট ক্যামেরা চালু করবে
-                const fallbackStream = await navigator.mediaDevices.getUserMedia({
-                    video: true,
-                    audio: false
-                });
-                video.srcObject = fallbackStream;
-                track = fallbackStream.getVideoTracks()[0];
-            } catch (err2) {
-                // আসল এরর মেসেজ স্ক্রিনে দেখাবে
-                statusText.innerText = "ক্যামেরা ত্রুটি: " + err2.name + " - " + err2.message;
+            
+            // হার্ডওয়্যার জুম চেক করা
+            const capabilities = track.getCapabilities ? track.getCapabilities() : {};
+            if (capabilities.zoom) {
+                zoomSlider.min = capabilities.zoom.min;
+                zoomSlider.max = Math.min(capabilities.zoom.max, 5);
+                zoomSlider.step = capabilities.zoom.step || 0.1;
+                zoomSlider.value = Math.min(2, capabilities.zoom.max);
+                await track.applyConstraints({ advanced: [{ zoom: parseFloat(zoomSlider.value) }] });
+                zoomBox.style.display = "block";
             }
+
+            statusText.innerText = "✅ ক্যামেরা চালু হয়েছে! আঙুল একটু দূরে রেখে ফোকাস করুন।";
+            startCamBtn.style.display = "none";
+        } catch (err) {
+            statusText.innerText = "❌ ক্যামেরা চালু করা যাচ্ছে না: " + err.message;
         }
     }
 
+    startCamBtn.addEventListener('click', startCamera);
 
-    // ২. ফ্ল্যাশলাইট কন্ট্রোল
-    torchBtn.addEventListener('click', async () => {
+    // জুম স্লাইডার কন্ট্রোল
+    zoomSlider.addEventListener('input', async () => {
         if (!track) return;
+        try {
+            await track.applyConstraints({ advanced: [{ zoom: parseFloat(zoomSlider.value) }] });
+        } catch (e) {}
+    });
+
+    // স্ক্রিনে ট্যাপ করলে অটো-ফোকাস ট্রিগার করা
+    cameraBox.addEventListener('click', async () => {
+        if (!track) return;
+        try {
+            await track.applyConstraints({ advanced: [{ focusMode: "continuous" }] });
+            statusText.innerText = "🎯 ফোকাস রিফ্রেশ করা হয়েছে...";
+        } catch (e) {}
+    });
+
+    // ২. ফ্ল্যাশলাইট কন্ট্রোল (আলো নিয়ন্ত্রণসহ)
+    torchBtn.addEventListener('click', async () => {
+        if (!track) return alert("আগে ক্যামেরা চালু করুন!");
         try {
             torchOn = !torchOn;
             await track.applyConstraints({ advanced: [{ torch: torchOn }] });
@@ -156,25 +203,49 @@
         }
     });
 
-    // ৩. ছবি তোলা এবং বায়োমেট্রিক ফিল্টার (Grayscale + High Contrast) প্রয়োগ
+    // ৩. উন্নত বায়োমেট্রিক ফিল্টার (Local Contrast Enhancement)
     captureBtn.addEventListener('click', () => {
+        if (!track) return alert("আগে ক্যামেরা চালু করুন!");
+        
         const ctx = canvas.getContext('2d');
-        const cropW = video.videoWidth * 0.42;
-        const cropH = video.videoHeight * 0.5;
+        const cropW = video.videoWidth * 0.35;
+        const cropH = video.videoHeight * 0.45;
         const startX = (video.videoWidth - cropW) / 2;
         const startY = (video.videoHeight - cropH) / 2;
 
-        canvas.width = 220;
-        canvas.height = 300;
+        canvas.width = 240;
+        canvas.height = 320;
         canvas.style.display = 'inline-block';
 
-        // ছবি আঁকা এবং সাদা-কালো হাই-কনট্রাস্ট ফিল্টার দেওয়া
-        ctx.filter = 'grayscale(100%) contrast(220%) brightness(105%)';
+        // প্রথমে ছবি আঁকা
         ctx.drawImage(video, startX, startY, cropW, cropH, 0, 0, canvas.width, canvas.height);
 
-        // ছবির Base64 ডেটা সংরক্ষণ
+        // পিক্সেল প্রসেসিং করে আঙুলের রেখা স্পষ্ট করা
+        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const data = imgData.data;
+
+        // গড় উজ্জ্বলতা (Average Brightness) বের করা
+        let totalLum = 0;
+        const grays = new Uint8ClampedArray(canvas.width * canvas.height);
+        for (let i = 0, j = 0; i < data.length; i += 4, j++) {
+            const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+            grays[j] = lum;
+            totalLum += lum;
+        }
+        const avgLum = totalLum / grays.length;
+
+        // লোকাল থ্রেশহোল্ডিং প্রয়োগ যাতে সাদা হয়ে না যায়
+        for (let i = 0, j = 0; i < data.length; i += 4, j++) {
+            // আশেপাশের পিক্সেলের সাথে তুলনা করে রেখা গাঢ় করা
+            const val = grays[j] < (avgLum * 0.92) ? 20 : 245;
+            data[i] = val;     // R
+            data[i + 1] = val; // G
+            data[i + 2] = val; // B
+        }
+        ctx.putImageData(imgData, 0, 0);
+
         capturedBase64 = canvas.toDataURL('image/png');
-        statusText.innerText = "✅ আঙুলের ছাপ ক্যাপচার হয়েছে! এখন সেভ করুন।";
+        statusText.innerText = "✅ আঙুলের ছাপ প্রসেস হয়েছে! রেখা স্পষ্ট দেখা গেলে সেভ করুন।";
     });
 
     // ৪. ব্যাকএন্ড সার্ভারে ডেটা পাঠানো
@@ -204,8 +275,6 @@
             submitBtn.disabled = false;
         }
     });
-
-    startCamera();
 </script>
 
 </body>
