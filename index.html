@@ -54,7 +54,6 @@
             height: 100%;
             object-fit: cover;
         }
-        /* মুখের গাইড ফ্রেম */
         .face-guide {
             position: absolute;
             top: 50%;
@@ -66,7 +65,6 @@
             border-radius: 50%;
             box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5);
         }
-        /* আঙুলের গাইড ফ্রেম */
         .finger-guide {
             position: absolute;
             top: 50%;
@@ -158,6 +156,18 @@
 
 <script>
     const statusText = document.getElementById('status');
+    const faceVideo = document.getElementById('faceVideo');
+    const faceCanvas = document.getElementById('faceCanvas');
+    const faceCamBox = document.getElementById('faceCamBox');
+    const faceControls = document.getElementById('faceControls');
+
+    const fingerVideo = document.getElementById('fingerVideo');
+    const fingerCanvas = document.getElementById('fingerCanvas');
+    const fingerCamBox = document.getElementById('fingerCamBox');
+    const fingerControls = document.getElementById('fingerControls');
+    const zoomSlider = document.getElementById('zoomSlider');
+    const zoomBox = document.getElementById('zoomBox');
+
     let currentStream = null;
     let currentTrack = null;
     let torchOn = false;
@@ -165,10 +175,8 @@
     let faceBase64 = "";
     let fingerBase64 = "";
 
-        // ক্যামেরা ও ফ্ল্যাশ সম্পূর্ণভাবে বন্ধ করার ফাংশন
     async function stopCurrentCamera() {
         if (currentStream) {
-            // ফ্ল্যাশ অন থাকলে আগে অফ করা
             if (torchOn && currentTrack) {
                 try {
                     await currentTrack.applyConstraints({ advanced: [{ torch: false }] });
@@ -180,21 +188,15 @@
             currentStream = null;
             currentTrack = null;
             torchOn = false;
-            // ফোনের ক্যামেরা হার্ডওয়্যার পুরোপুরি ফ্রি হতে ৮০০ms অপেক্ষা
             await new Promise(resolve => setTimeout(resolve, 800));
         }
     }
 
-    // ==================== ১. ফেস ক্যামেরা লজিক (ফলব্যাকসহ) ====================
-    const faceVideo = document.getElementById('faceVideo');
-    const faceCanvas = document.getElementById('faceCanvas');
-    const faceCamBox = document.getElementById('faceCamBox');
-    const faceControls = document.getElementById('faceControls');
-
+    // ==================== ১. ফেস ক্যামেরা লজিক ====================
     document.getElementById('startFaceCamBtn').addEventListener('click', async () => {
         await stopCurrentCamera();
-        document.getElementById('fingerCamBox').style.display = 'none';
-        document.getElementById('fingerControls').style.display = 'none';
+        fingerCamBox.style.display = 'none';
+        fingerControls.style.display = 'none';
 
         statusText.innerText = "⏳ ফ্রন্ট ক্যামেরা চালু হচ্ছে...";
         try {
@@ -204,7 +206,6 @@
             });
         } catch (err1) {
             try {
-                // facingMode কাজ না করলে ডিভাইস লিস্ট থেকে ফ্রন্ট ক্যামেরা খুঁজে বের করা
                 const devices = await navigator.mediaDevices.enumerateDevices();
                 const videoDevices = devices.filter(d => d.kind === 'videoinput');
                 const frontCam = videoDevices.find(d => d.label.toLowerCase().includes('front') || d.label.toLowerCase().includes('user')) || videoDevices[0];
@@ -226,34 +227,6 @@
         statusText.innerText = "✅ বৃত্তের ভেতরে মুখ রেখে ছবি তুলুন।";
     });
 
-
-    // ==================== ১. ফেস ক্যামেরা লজিক ====================
-    const faceVideo = document.getElementById('faceVideo');
-    const faceCanvas = document.getElementById('faceCanvas');
-    const faceCamBox = document.getElementById('faceCamBox');
-    const faceControls = document.getElementById('faceControls');
-
-    document.getElementById('startFaceCamBtn').addEventListener('click', async () => {
-        await stopCurrentCamera();
-        document.getElementById('fingerCamBox').style.display = 'none';
-        document.getElementById('fingerControls').style.display = 'none';
-
-        statusText.innerText = "⏳ ফ্রন্ট ক্যামেরা চালু হচ্ছে...";
-        try {
-            currentStream = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: "user" },
-                audio: false
-            });
-            faceVideo.srcObject = currentStream;
-            currentTrack = currentStream.getVideoTracks()[0];
-            faceCamBox.style.display = 'block';
-            faceControls.style.display = 'block';
-            statusText.innerText = "✅ বৃত্তের ভেতরে মুখ রেখে ছবি তুলুন।";
-        } catch (err) {
-            statusText.innerText = "❌ ফ্রন্ট ক্যামেরা ত্রুটি: " + err.message;
-        }
-    });
-
     document.getElementById('captureFaceBtn').addEventListener('click', async () => {
         const ctx = faceCanvas.getContext('2d');
         faceCanvas.width = 200;
@@ -273,13 +246,6 @@
     });
 
     // ==================== ২. ফিঙ্গারপ্রিন্ট ক্যামেরা লজিক ====================
-    const fingerVideo = document.getElementById('fingerVideo');
-    const fingerCanvas = document.getElementById('fingerCanvas');
-    const fingerCamBox = document.getElementById('fingerCamBox');
-    const fingerControls = document.getElementById('fingerControls');
-    const zoomSlider = document.getElementById('zoomSlider');
-    const zoomBox = document.getElementById('zoomBox');
-
     document.getElementById('startFingerCamBtn').addEventListener('click', async () => {
         await stopCurrentCamera();
         faceCamBox.style.display = 'none';
@@ -287,14 +253,12 @@
 
         statusText.innerText = "⏳ ব্যাক ক্যামেরা চালু হচ্ছে...";
         try {
-            // প্রথমে সাধারণ ব্যাক ক্যামেরা কন্সট্রেইন্ট দিয়ে চেষ্টা করবে
             currentStream = await navigator.mediaDevices.getUserMedia({
                 video: { facingMode: "environment" },
                 audio: false
             });
         } catch (err1) {
             try {
-                // ব্যর্থ হলে ডিভাইস লিস্ট থেকে ব্যাক ক্যামেরার আইডি খুঁজে চালু করবে
                 const devices = await navigator.mediaDevices.enumerateDevices();
                 const videoDevices = devices.filter(d => d.kind === 'videoinput');
                 const backCam = videoDevices.find(d => d.label.toLowerCase().includes('back') || d.label.toLowerCase().includes('rear')) || videoDevices[videoDevices.length - 1];
@@ -312,7 +276,6 @@
         fingerVideo.srcObject = currentStream;
         currentTrack = currentStream.getVideoTracks()[0];
 
-        // জুম সাপোর্ট চেক করা
         const capabilities = currentTrack.getCapabilities ? currentTrack.getCapabilities() : {};
         if (capabilities.zoom) {
             zoomSlider.min = capabilities.zoom.min;
@@ -362,7 +325,6 @@
 
         ctx.drawImage(fingerVideo, startX, startY, cropW, cropH, 0, 0, fingerCanvas.width, fingerCanvas.height);
 
-        // লোকাল থ্রেশহোল্ডিং ফিল্টার
         const imgData = ctx.getImageData(0, 0, fingerCanvas.width, fingerCanvas.height);
         const data = imgData.data;
         let totalLum = 0;
@@ -424,7 +386,6 @@
         }
     });
 </script>
-                
 
 </body>
 </html>
