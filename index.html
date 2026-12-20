@@ -118,23 +118,32 @@
     let track = null;
     let torchOn = false;
     let capturedBase64 = "";
-
-    // ১. ব্যাক ক্যামেরা চালু করা
+    // ১. ব্যাক ক্যামেরা চালু করা (সব ফোনের উপযোগী আপডেট ভার্সন)
     async function startCamera() {
         try {
+            // প্রথমে ব্যাক ক্যামেরা (environment) চালুর চেষ্টা করবে
             const stream = await navigator.mediaDevices.getUserMedia({
-                video: {
-                    facingMode: { ideal: "environment" },
-                    width: { ideal: 1280 },
-                    height: { ideal: 720 }
-                }
+                video: { facingMode: "environment" },
+                audio: false
             });
             video.srcObject = stream;
             track = stream.getVideoTracks()[0];
-        } catch (err) {
-            statusText.innerText = "ক্যামেরা চালু করা যাচ্ছে না! HTTPS চেক করুন।";
+        } catch (err1) {
+            try {
+                // ব্যাক ক্যামেরা না পেলে ডিফল্ট ক্যামেরা চালু করবে
+                const fallbackStream = await navigator.mediaDevices.getUserMedia({
+                    video: true,
+                    audio: false
+                });
+                video.srcObject = fallbackStream;
+                track = fallbackStream.getVideoTracks()[0];
+            } catch (err2) {
+                // আসল এরর মেসেজ স্ক্রিনে দেখাবে
+                statusText.innerText = "ক্যামেরা ত্রুটি: " + err2.name + " - " + err2.message;
+            }
         }
     }
+
 
     // ২. ফ্ল্যাশলাইট কন্ট্রোল
     torchBtn.addEventListener('click', async () => {
