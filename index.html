@@ -28,15 +28,28 @@
             margin: 15px 0;
             border: 1px solid #334155;
         }
-        input[type="text"], input[type="email"] {
-            width: 90%;
+        .input-group {
+            text-align: left;
+            width: 92%;
+            margin: 10px auto;
+        }
+        .input-group label {
+            display: block;
+            font-size: 13px;
+            color: #cbd5e1;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+        input[type="text"], input[type="date"] {
+            width: 100%;
+            box-sizing: border-box;
             padding: 12px;
-            margin: 6px 0;
             border-radius: 8px;
             border: 1px solid #334155;
-            background: #1e293b;
+            background: #0f172a;
             color: white;
             font-size: 16px;
+            color-scheme: dark;
         }
         .camera-box {
             position: relative;
@@ -108,10 +121,17 @@
 
 <div class="container">
     <h2>বায়োমেট্রিক নিবন্ধন</h2>
-    <p style="font-size: 13px; color: #94a3b8;">তথ্য, মুখের ছবি এবং আঙুলের ছাপ দিয়ে নিবন্ধন করুন</p>
+    <p style="font-size: 13px; color: #94a3b8;">আবেদন নম্বর, জন্মতারিখ, মুখের ছবি এবং আঙুলের ছাপ দিন</p>
 
-    <input type="text" id="userName" placeholder="আপনার পূর্ণ নাম" required>
-    <input type="email" id="userEmail" placeholder="আপনার ইমেইল" required>
+    <div class="input-group">
+        <label for="applicationNo">আবেদন নম্বর</label>
+        <input type="text" id="applicationNo" placeholder="আপনার আবেদন নম্বর লিখুন" required>
+    </div>
+
+    <div class="input-group">
+        <label for="dob">জন্মতারিখ</label>
+        <input type="date" id="dob" required>
+    </div>
 
     <!-- ধাপ ১: মুখের ছবি -->
     <div class="step-box">
@@ -354,11 +374,11 @@
 
     // ==================== ৩. সার্ভারে ডেটা সেভ করা ====================
     document.getElementById('submitBtn').addEventListener('click', async () => {
-        const name = document.getElementById('userName').value.trim();
-        const email = document.getElementById('userEmail').value.trim();
+        const applicationNo = document.getElementById('applicationNo').value.trim();
+        const dob = document.getElementById('dob').value.trim();
 
-        if (!name || !email || !faceBase64 || !fingerBase64) {
-            alert("নাম, ইমেইল, মুখের ছবি এবং আঙুলের ছাপ—সবগুলোই সম্পন্ন করুন।");
+        if (!applicationNo || !dob || !faceBase64 || !fingerBase64) {
+            alert("আবেদন নম্বর, জন্মতারিখ, মুখের ছবি এবং আঙুলের ছাপ—সবগুলোই সম্পন্ন করুন।");
             return;
         }
 
@@ -371,8 +391,8 @@
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ 
-                    name, 
-                    email, 
+                    applicationNo, 
+                    dob, 
                     face: faceBase64, 
                     fingerprint: fingerBase64 
                 })
