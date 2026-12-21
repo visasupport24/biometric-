@@ -108,6 +108,7 @@
         .btn-finger-cam { background: #a855f7; color: #fff; font-size: 14px; }
         .btn-torch { background: #f59e0b; color: #000; }
         .btn-capture { background: #10b981; color: #000; font-size: 14px; }
+        .btn-delete-face { background: #ef4444; color: #fff; font-size: 12px; padding: 7px 12px; margin-top: 8px; }
         .btn-submit { background: #22c55e; color: #000; width: 95%; margin-top: 15px; font-size: 17px; padding: 14px; }
         
         .hand-title {
@@ -143,14 +144,15 @@
         .preview-grid {
             display: grid;
             grid-template-columns: repeat(5, 1fr);
-            gap: 5px;
-            margin-top: 12px;
+            gap: 6px;
+            margin-top: 14px;
         }
         .preview-item {
+            position: relative;
             background: #1e293b;
             border-radius: 6px;
-            padding: 3px;
-            border: 1px solid #334155;
+            padding: 4px;
+            border: 1px solid #475569;
             font-size: 9px;
             color: #cbd5e1;
         }
@@ -160,6 +162,25 @@
             object-fit: cover;
             border-radius: 4px;
             background: white;
+        }
+        /* প্রতিটি ছবির ডিলিট বাটন */
+        .del-finger-btn {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            background: #ef4444;
+            color: white;
+            border: 2px solid #0f172a;
+            border-radius: 50%;
+            width: 22px;
+            height: 22px;
+            padding: 0;
+            margin: 0;
+            font-size: 11px;
+            line-height: 18px;
+            text-align: center;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.5);
         }
         canvas {
             margin-top: 10px;
@@ -178,7 +199,6 @@
 
 <div class="container">
     <h2>বায়োমেট্রিক নিবন্ধন</h2>
-    
 
     <div class="input-group">
         <label for="applicationNo">আবেদন নম্বর</label>
@@ -209,13 +229,18 @@
             <div id="faceControls" style="display:none;">
                 <button type="button" class="btn-capture" id="captureFaceBtn">📸 মুখের ছবি তুলুন</button>
             </div>
-            <div><canvas id="faceCanvas" style="display:none;"></canvas></div>
+            
+            <div id="facePreviewBox" style="display:none;">
+                <canvas id="faceCanvas"></canvas>
+                <br>
+                <button type="button" class="btn-delete-face" id="deleteFaceBtn">🗑️ মুখের ছবি মুছুন</button>
+            </div>
         </div>
 
         <!-- ধাপ ২: ১০টি আঙুলের ছাপ -->
         <div class="step-box">
             <h3 style="margin-top:0; color:#10b981;">২. ১০টি আঙুলের ছাপ (<span id="fingerCount">0</span>/10)</h3>
-            <p style="font-size: 12px; color: #94a3b8; margin-top:-8px;">নিচ থেকে একটি করে আঙুল সিলেক্ট করে ছাপ নিন</p>
+            <p style="font-size: 12px; color: #94a3b8; margin-top:-8px;">ভুল ছবি উঠলে ছবির কোণার লাল (✕) বাটনে চেপে মুছুন</p>
 
             <div class="hand-title">ডান হাত (Right Hand)</div>
             <div class="finger-grid">
@@ -299,7 +324,7 @@
                 appNoInput.disabled = true;
                 dobInput.disabled = true;
                 verifyBtn.style.display = "none";
-                biometricSection.style.display = "block"; // বায়োমেট্রিক সেকশন আনলক
+                biometricSection.style.display = "block";
             } else {
                 verifyMsg.style.color = "#ef4444";
                 verifyMsg.innerText = data.message;
@@ -317,6 +342,7 @@
     const faceCanvas = document.getElementById('faceCanvas');
     const faceCamBox = document.getElementById('faceCamBox');
     const faceControls = document.getElementById('faceControls');
+    const facePreviewBox = document.getElementById('facePreviewBox');
 
     const fingerVideo = document.getElementById('fingerVideo');
     const hiddenFingerCanvas = document.getElementById('hiddenFingerCanvas');
@@ -342,13 +368,21 @@
     };
     const fingerKeysOrder = Object.keys(fingerNamesBn);
 
-    const fingerBtns = document.querySelectorAll('.finger-btn');
-    fingerBtns.forEach(btn => {
+    function selectFinger(key) {
+        selectedFingerKey = key;
+        const fingerBtns = document.querySelectorAll('.finger-btn');
+        fingerBtns.forEach(btn => {
+            btn.classList.remove('active');
+            if (btn.getAttribute('data-finger') === key) {
+                btn.classList.add('active');
+            }
+        });
+        selectedFingerLabel.innerText = "বর্তমান আঙুল: " + fingerNamesBn[key];
+    }
+
+    document.querySelectorAll('.finger-btn').forEach(btn => {
         btn.addEventListener('click', () => {
-            fingerBtns.forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-            selectedFingerKey = btn.getAttribute('data-finger');
-            selectedFingerLabel.innerText = "বর্তমান আঙুল: " + fingerNamesBn[selectedFingerKey];
+            selectFinger(btn.getAttribute('data-finger'));
         });
     });
 
@@ -401,7 +435,6 @@
         const ctx = faceCanvas.getContext('2d');
         faceCanvas.width = 180;
         faceCanvas.height = 220;
-        faceCanvas.style.display = 'inline-block';
 
         ctx.save();
         ctx.scale(-1, 1);
@@ -412,7 +445,15 @@
         await stopCurrentCamera();
         faceCamBox.style.display = 'none';
         faceControls.style.display = 'none';
+        facePreviewBox.style.display = 'block';
         statusText.innerText = "✅ মুখের ছবি তোলা সম্পন্ন! এবার ১০টি আঙুলের ছাপ নিন।";
+    });
+
+    // মুখের ছবি ডিলিট করার বাটন
+    document.getElementById('deleteFaceBtn').addEventListener('click', () => {
+        faceBase64 = "";
+        facePreviewBox.style.display = 'none';
+        statusText.innerText = "🗑️ মুখের ছবি মুছে ফেলা হয়েছে। আবার ফ্রন্ট ক্যামেরা চালু করে ছবি তুলুন।";
     });
 
     // ২. ফিঙ্গারপ্রিন্ট ক্যামেরা
@@ -500,13 +541,12 @@
         }
         ctx.putImageData(imgData, 0, 0);
 
-                fingerprintsData[selectedFingerKey] = hiddenFingerCanvas.toDataURL('image/jpeg', 0.75);
-
+        fingerprintsData[selectedFingerKey] = hiddenFingerCanvas.toDataURL('image/jpeg', 0.75);
 
         const currentBtn = document.querySelector(`.finger-btn[data-finger="${selectedFingerKey}"]`);
         if (currentBtn) {
             currentBtn.classList.add('done');
-            if (!currentBtn.innerText.includes('✓')) currentBtn.innerText += ' ✓';
+            currentBtn.innerText = fingerNamesBn[selectedFingerKey] + ' ✓';
         }
 
         const count = Object.keys(fingerprintsData).length;
@@ -515,16 +555,36 @@
 
         const nextFinger = fingerKeysOrder.find(k => !fingerprintsData[k]);
         if (nextFinger) {
-            const nextBtn = document.querySelector(`.finger-btn[data-finger="${nextFinger}"]`);
-            if (nextBtn) nextBtn.click();
+            selectFinger(nextFinger);
             statusText.innerText = `✅ ${count}/10 সম্পন্ন! এবার ${fingerNamesBn[nextFinger]}-এর ছাপ নিন।`;
         } else {
             stopCurrentCamera();
             fingerCamBox.style.display = 'none';
             fingerControls.style.display = 'none';
-            statusText.innerText = "🎉 ১০টি আঙুলের সবগুলো ছাপ নেওয়া সম্পন্ন! এবার নিচে সেভ করুন।";
+            statusText.innerText = "🎉 ১০টি আঙুলের সবগুলো ছাপ নেওয়া সম্পন্ন! ভুল থাকলে ডিলিট (✕) করে আবার তুলুন।";
         }
     });
+
+    // নির্দিষ্ট আঙুলের ছবি ডিলিট করার ফাংশন
+    window.deleteFinger = function(key) {
+        delete fingerprintsData[key];
+        
+        // বাটনের টিক চিহ্ন ও সবুজ রঙ সরানো
+        const btn = document.querySelector(`.finger-btn[data-finger="${key}"]`);
+        if (btn) {
+            btn.classList.remove('done');
+            btn.innerText = fingerNamesBn[key];
+        }
+
+        // কাউন্টার ও প্রিভিউ আপডেট
+        const count = Object.keys(fingerprintsData).length;
+        fingerCountSpan.innerText = count;
+        renderPreviews();
+
+        // ডিলিট করা আঙুলটি অটো সিলেক্ট করা
+        selectFinger(key);
+        statusText.innerText = `🗑️ ${fingerNamesBn[key]}-এর ছবি মুছে ফেলা হয়েছে। ক্যামেরা চালু করে আবার ছাপ নিন।`;
+    };
 
     function renderPreviews() {
         previewGrid.innerHTML = "";
@@ -532,7 +592,11 @@
             if (fingerprintsData[key]) {
                 const div = document.createElement('div');
                 div.className = 'preview-item';
-                div.innerHTML = `<img src="${fingerprintsData[key]}"><div>${fingerNamesBn[key]}</div>`;
+                div.innerHTML = `
+                    <button type="button" class="del-finger-btn" onclick="deleteFinger('${key}')" title="ছবি মুছুন">✕</button>
+                    <img src="${fingerprintsData[key]}">
+                    <div>${fingerNamesBn[key]}</div>
+                `;
                 previewGrid.appendChild(div);
             }
         });
