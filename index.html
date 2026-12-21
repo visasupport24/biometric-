@@ -478,8 +478,8 @@
         const startX = (fingerVideo.videoWidth - cropW) / 2;
         const startY = (fingerVideo.videoHeight - cropH) / 2;
 
-        hiddenFingerCanvas.width = 160;
-        hiddenFingerCanvas.height = 210;
+        hiddenFingerCanvas.width = 130;
+        hiddenFingerCanvas.height = 170;
         ctx.drawImage(fingerVideo, startX, startY, cropW, cropH, 0, 0, hiddenFingerCanvas.width, hiddenFingerCanvas.height);
 
         const imgData = ctx.getImageData(0, 0, hiddenFingerCanvas.width, hiddenFingerCanvas.height);
@@ -500,7 +500,8 @@
         }
         ctx.putImageData(imgData, 0, 0);
 
-        fingerprintsData[selectedFingerKey] = hiddenFingerCanvas.toDataURL('image/png');
+                fingerprintsData[selectedFingerKey] = hiddenFingerCanvas.toDataURL('image/jpeg', 0.75);
+
 
         const currentBtn = document.querySelector(`.finger-btn[data-finger="${selectedFingerKey}"]`);
         if (currentBtn) {
