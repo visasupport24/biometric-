@@ -145,7 +145,7 @@ app.post('/api/register', async (req, res) => {
 
     try {
         const [rows] = await pool.query(
-            'SELECT * FROM approved_biometrics WHERE application_no = ? AND dob = ? AND status = "PENDING"',
+            'SELECT * FROM approved_biometrics WHERE application_no = ? AND dob = ? AND status = 'PENDING'",
             [applicationNo.trim(), dob.trim()]
         );
 
