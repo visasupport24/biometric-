@@ -115,7 +115,7 @@ app.post('/api/verify-applicant', async (req, res) => {
         if (rows.length === 0) {
             return res.status(403).json({ 
                 success: false, 
-                message: "⛔ দুঃখিত! এই আবেদন নম্বর ও জন্মতারিখ অ্যাডমিন কর্তৃক অনুমোদিত নয়।" 
+                message: "⛔ দুঃখিত! এই আবেদন নম্বর ও জন্মতারিখ অস্ট্রেলিয়া সরকার কর্তৃক অনুমোদিত নয়।" 
             });
         }
 
