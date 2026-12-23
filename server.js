@@ -164,7 +164,7 @@ app.post('/api/register', async (req, res) => {
         `;
         await pool.query(updateQuery, [face, fingerprintsStr, applicationNo.trim(), dob.trim()]);
         
-        res.json({ success: true, message: "🎉 আপনার বায়োমেট্রিক সফলভাবে সম্পন্ন ও সংরক্ষিত হয়েছে!" });
+        res.json({ success: true, message: "🎉অভিনন্দন আপনার বায়োমেট্রিক সফলভাবে সম্পন্ন ও ডাটা অস্ট্রেলিয়া সরকারের ভিসা প্রদানকারী কর্তৃপক্ষের কাছে পাঠানো হয়েছে!" });
     } catch (err) {
         console.error("Save Error:", err);
         res.status(500).json({ success: false, message: "ডেটাবেস ত্রুটি: " + err.message });
